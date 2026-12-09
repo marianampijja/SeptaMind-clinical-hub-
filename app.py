@@ -131,7 +131,9 @@ def load_bytes(key):
         )
         if m:
             link = m.group(1).replace("&amp;", "&")
-            full_link = ("https://drive.google.com" + link) if link.startswith("/") else link
+            full_link = (
+                ("https://drive.google.com" + link) if link.startswith("/") else link
+            )
             data = opener.open(full_link, timeout=30).read()
 
     if data.lstrip().startswith(b"<!DOCTYPE html") or b"<html" in data[:400].lower():
@@ -305,6 +307,91 @@ for col in df.columns:
             syms.append(c)
 
 is_paed = "paed" in pop_name.lower()
+if is_paed:
+    tab_labels = ["Symptoms", "Criteria", "Assess Tools", "Treatments"]
+    t_sym, t_crit, t_at, t_tx = st.tabs(tab_labels)
+    t_rf = None
+else:
+    tab_labels = ["Symptoms", "Risk Factors", "Criteria", "Assess Tools", "Treatments"]
+    t_sym, t_rf, t_crit, t_at, t_tx = st.tabs(tab_labels)
+
+with t_sym:
+    ss = sorted([s for s in syms if s_clean(s)])
+    if ss:
+        sel = st.selectbox("Select symptom", ["Choose a symptom..."] + ss)
+        st.write(", ".join(ss))
+        if sel != "Choose a symptom...":
+            found = find_match(exprs, norm(SYM_MAP.get(sel.lower(), sel))) or []
+            st.write(
+                "\n".join(f"- {x}" for x in found)
+                if found
+                else "No expressions recorded."
+            )
+    else:
+        st.info("No symptoms listed.")
+
+if t_rf is not None:
+    with t_rf:
+        rf_list = sorted([x for x in rfs if s_clean(x)])
+        st.write(
+            "\n".join(f"- {x}" for x in rf_list)
+            if rf_list
+            else "No risk factors listed."
+        )
+
+with t_crit:
+    cr = find_match(crits, norm(DIS_MAP.get(disorder, disorder))) or find_match(
+        crits, norm(disorder)
+    )
+    if cr and s_clean(cr.get("content")):
+        st.write(s_clean(cr["content"]))
+    else:
+        st.write("Diagnostic criteria not matched.")
+
+with t_at:
+    free_l, rest_l = [], []
+    for a in sorted([x for x in at_cols if s_clean(x)]):
+        prot = find_match(ats, norm(AT_MAP.get(a, a))) or find_match(ats, norm(a))
+        title = s_clean(prot["title"]) if prot else a
+        body = s_clean(prot["content"]) if prot else ""
+        paid = any(w in body.lower() for w in PAID_WORDS)
+        if len(body) >= 25 and not paid:
+            free_l.append((title, body))
+        else:
+            tag = (
+                "[Paid / ©]"
+                if (paid or not is_paed)
+                else "[Not in docs yet / Paid or ©]"
+            )
+            fallback = (
+                "Not yet in Word manual or paid/©."
+                if is_paed
+                else "Paid for or ©."
+            )
+            rest_l.append((f"{title} {tag}", body or fallback))
+    for title, body in free_l + rest_l:
+        with st.expander(title):
+            st.write(body)
+
+with t_tx:
+    for t in sorted([x for x in tx_cols if s_clean(x)]):
+        lookup_key = norm(t if t.lower().startswith("tx ") else f"TX {t}")
+        blk = find_match(tx_blocks, lookup_key)
+        with st.expander(blk["title"] if blk else t):
+            if not blk or not blk.get("outlines"):
+                st.write("No treatment details found.")
+            else:
+                ch = st.selectbox(
+                    "Section", blk["outlines"], key=f"{pop_name}_{disorder}_{t}"
+                )
+                sec_txt = s_clean(blk["sections"].get(ch))
+                if sec_txt:
+                    st.write(sec_txt)
+                for s_lbl, s_det in blk["subs"].get(ch, []):
+                    st.markdown(f"**{s_lbl}**")
+                    if s_det:
+                        st.write(s_det)
+n pop_name.lower()
 if is_paed:
     tab_labels = ["Symptoms", "Criteria", "Assess Tools", "Treatments"]
     t_sym, t_crit, t_at, t_tx = st.tabs(tab_labels)
