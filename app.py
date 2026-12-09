@@ -237,6 +237,37 @@ with t_tx:
                     st.markdown(f"**{s_lbl}**")
                     if s_det:
                         st.write(s_det)
+
+with t_at:
+    free_l, rest_l = [], []
+    for a in sorted([x for x in at_cols if sc(x)]):
+        prot = match_k(ats, norm(AT_MAP.get(a, a))) or match_k(ats, norm(a))
+        title, body = (sc(prot["title"]) if prot else a), (sc(prot["content"]) if prot else "")
+        paid = any(w in body.lower() for w in PAID_WORDS)
+        if len(body) >= 25 and not paid:
+            free_l.append((title, body))
+        else:
+            tag = "[Paid / ©]" if (paid or not is_paed) else "[Not in docs yet / Paid or ©]"
+            fb = "Not yet in Word manual or paid/©." if is_paed else "Paid for or ©."
+            rest_l.append((f"{title} {tag}", body or fb))
+    for title, body in free_l + rest_l:
+        with st.expander(title):
+            st.write(body)
+
+with t_tx:
+    for t in sorted([x for x in tx_cols if sc(x)]):
+        blk = match_k(tx_blocks, norm(t if t.lower().startswith("tx ") else f"TX {t}"))
+        with st.expander(blk["title"] if blk else t):
+            if not blk or not blk.get("outlines"):
+                st.write("No treatment details found.")
+            else:
+                ch = st.selectbox("Section", blk["outlines"], key=f"{pop_name}_{disorder}_{t}")
+                if sc(blk["sections"].get(ch)):
+                    st.write(sc(blk["sections"][ch]))
+                for s_lbl, s_det in blk["subs"].get(ch, []):
+                    st.markdown(f"**{s_lbl}**")
+                    if s_det:
+                        st.write(s_det)
 ms.append(c)
 
 is_paed = "paed" in pop_name.lower()
