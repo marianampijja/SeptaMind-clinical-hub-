@@ -384,8 +384,6 @@ with t_tx:
                     st.markdown(f"**{s_lbl}**")
                     if s_det:
                         st.write(s_det)
-ents"]
-)
 
 with t_sym:
     ss = sorted([s for s in syms if clean_s(s)])
