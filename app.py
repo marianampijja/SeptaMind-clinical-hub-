@@ -305,6 +305,94 @@ with t_sym:
             found = exprs.get(k) or next(
                 (v for m, v in exprs.items() if k in m or m in k), []
             )
+            st.write(
+                "\n".join(f"- {x}" for x in found)
+                if found
+                else "No expressions recorded."
+            )
+    else:
+        st.info("No symptoms listed.")
+
+with t_rf:
+    rf_clean = sorted([x for x in rfs if clean_s(x)])
+    st.write(
+        "\n".join(f"- {x}" for x in rf_clean)
+        if rf_clean
+        else "No risk factors listed."
+    )
+
+with t_crit:
+    cr = crits.get(norm(DIS_MAP.get(disorder, disorder))) or crits.get(norm(disorder))
+    st.write(
+        clean_s(cr["content"])
+        if cr and clean_s(cr.get("content"))
+        else "Diagnostic criteria not matched."
+    )
+
+with t_at:
+    is_paed = "paed" in pop_name.lower()
+    free_l, rest_l = [], []
+    for a in sorted([x for x in at_cols if clean_s(x)]):
+        prot = ats.get(norm(AT_MAP.get(a, a))) or ats.get(norm(a))
+        title = clean_s(prot["title"]) if prot else a
+        body = clean_s(prot["content"]) if prot else ""
+        paid = any(
+            w in body.lower()
+            for w in [
+                "paid",
+                "copyright",
+                "©",
+                "commercial",
+                "restricted",
+                "licensed",
+            ]
+        )
+        if len(body) >= 25 and not paid:
+            free_l.append((title, body))
+        else:
+            tag = (
+                "[Paid / ©]"
+                if (paid or not is_paed)
+                else "[Not in docs yet / Paid or ©]"
+            )
+            fallback_msg = (
+                "Not yet in Word manual or paid/©."
+                if is_paed
+                else "Paid for or ©."
+            )
+            rest_l.append((f"{title} {tag}", body or fallback_msg))
+    for title, body in free_l + rest_l:
+        with st.expander(title):
+            st.write(body)
+
+with t_tx:
+    for t in sorted([x for x in tx_cols if clean_s(x)]):
+        k = norm(t if t.lower().startswith("tx ") else f"TX {t}")
+        blk = tx_blocks.get(k) or next(
+            (v for m, v in tx_blocks.items() if k in m or m in k), None
+        )
+        with st.expander(blk["title"] if blk else t):
+            if not blk or not blk.get("outlines"):
+                st.write("No treatment details found.")
+            else:
+                ch = st.selectbox(
+                    "Section", blk["outlines"], key=f"{pop_name}_{disorder}_{t}"
+                )
+                if clean_s(blk["sections"].get(ch)):
+                    st
+ents"]
+)
+
+with t_sym:
+    ss = sorted([s for s in syms if clean_s(s)])
+    if ss:
+        sel = st.selectbox("Select symptom", ["Choose a symptom..."] + ss)
+        st.write(", ".join(ss))
+        if sel != "Choose a symptom...":
+            k = norm(SYM_MAP.get(sel.lower(), sel))
+            found = exprs.get(k) or next(
+                (v for m, v in exprs.items() if k in m or m in k), []
+            )
             st.write("\n".join(f"- {x}" for x in found) if found else "No expressions recorded.")
     else:
         st.info("No symptoms listed.")
