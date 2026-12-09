@@ -1,170 +1,81 @@
-import io
-import os
-import re
-import urllib.request
-import docx
-import pandas as pd
-import streamlit as st
+import io, os, re, urllib.request
+import docx, pandas as pd, streamlit as st
 
 st.set_page_config(page_title="SeptaMind Clinical Hub", layout="wide")
 
-LOCAL_FILES = {
-    "main_xlsx": "SeptaMind final.xlsx",
-    "reg_xlsx": "SeptaMind registery.xlsx",
-    "manual_docx": "DOC-20261130-WA0016.docx",
-}
-
+LOCAL_FILES = {"main_xlsx": "SeptaMind final.xlsx", "reg_xlsx": "SeptaMind registery.xlsx", "manual_docx": "DOC-20261130-WA0016.docx"}
 AT_MAP = {
-    "AT ASRS": "AT ASRS-v1.1",
-    "AT ASRSv1.1": "AT ASRS-v1.1",
-    "AT diva 5 interview": "AT DIVA-5",
-    "AT Y BOCS": "AT Y-BOCS",
-    "AT PCL C": "AT PCL-C",
-    "AT K SADS PL": "AT K-SADS-PL",
-    "AT K-SADS": "AT K-SADS-PL",
-    "AT BDI-Y": "AT BDI",
-    "AT BPRS-C": "AT BPRS",
-    "AT GAD 7": "AT GAD-7",
-    "AT EDEQ": "AT EDE-Q",
-    "AT EDE": "AT EDE-Q",
-    "AT growth charts": "AT GROWTH CHARTS",
-    "AT Longitudinal mood and sleep charting": "AT Longitudinal Tracking Schema",
-    "AT Thyroid function tests": "AT Lab tests",
-    "AT comprehensive metabolic panel": "AT Lab tests",
-    "AT CBC": "AT Lab tests",
-    "AT LFTs": "AT Lab tests",
-    "AT RFTs": "AT Lab tests",
-    "AT urinalysis": "AT Lab tests",
-    "AT toxicology screens": "AT Lab tests",
-    "AT urine or drug screens": "AT Lab tests",
-    "AT genetic and metabolic screening": "AT genetic screening tests",
-    "AT detailed seizure semiology history": "AT EEG",
-    "AT MiniQ brain map": "AT Mini-Q Brain Tool",
-    "AT neurological ex.": "AT NEUROLOGICAL EXAM",
-    "AT vanderbilt": "AT NICHQ Vanderbilt Assessment Scales",
-    "AT SIA": "AT SIAS",
-    "AT fagerstrom test": "AT FTND",
-    "post partum bonding scale": "AT Postpartum Bonding Scale",
-    "AT Longitudinal Mood Charts": "AT Longitudinal Tracking Schema",
-    "AT mood charts": "AT MOOD CHART",
-    "AT dexa scan": "AT DEXA Scan",
-    "AT dental anxiety scale": "AT Dental Anxiety Scales",
-    "AT head CT": "AT Head CT",
-    "AT lab tests": "AT Lab tests",
-    "AT lorazepam challenge test": "AT Lorazepam Challenge Test",
-    "AT oral glucose tolerence test": "AT Oral Glucose Tolerance Test",
-    "AT orthostatic vitals": "AT Orthostatic Vitals",
-    "AT video eeg": "AT Video-EEG",
-    "AT vitals": "AT VITALS",
-    "AT wada test": "AT WADA TEST",
-    "AT yale food addiction scale": "AT Yale Food Addiction Scale",
-    "AT cardiac echo": "AT ECG",
-    "AT EKG": "AT ECG",
+    "AT ASRS": "AT ASRS-v1.1", "AT ASRSv1.1": "AT ASRS-v1.1", "AT diva 5 interview": "AT DIVA-5",
+    "AT Y BOCS": "AT Y-BOCS", "AT PCL C": "AT PCL-C", "AT K SADS PL": "AT K-SADS-PL", "AT K-SADS": "AT K-SADS-PL",
+    "AT BDI-Y": "AT BDI", "AT BPRS-C": "AT BPRS", "AT GAD 7": "AT GAD-7", "AT EDEQ": "AT EDE-Q", "AT EDE": "AT EDE-Q",
+    "AT growth charts": "AT GROWTH CHARTS", "AT Longitudinal mood and sleep charting": "AT Longitudinal Tracking Schema",
+    "AT Thyroid function tests": "AT Lab tests", "AT comprehensive metabolic panel": "AT Lab tests",
+    "AT CBC": "AT Lab tests", "AT LFTs": "AT Lab tests", "AT RFTs": "AT Lab tests",
+    "AT urinalysis": "AT Lab tests", "AT toxicology screens": "AT Lab tests", "AT urine or drug screens": "AT Lab tests",
+    "AT genetic and metabolic screening": "AT genetic screening tests", "AT detailed seizure semiology history": "AT EEG",
+    "AT MiniQ brain map": "AT Mini-Q Brain Tool", "AT neurological ex.": "AT NEUROLOGICAL EXAM",
+    "AT vanderbilt": "AT NICHQ Vanderbilt Assessment Scales", "AT SIA": "AT SIAS", "AT fagerstrom test": "AT FTND",
+    "post partum bonding scale": "AT Postpartum Bonding Scale", "AT Longitudinal Mood Charts": "AT Longitudinal Tracking Schema",
+    "AT mood charts": "AT MOOD CHART", "AT dexa scan": "AT DEXA Scan", "AT dental anxiety scale": "AT Dental Anxiety Scales",
+    "AT head CT": "AT Head CT", "AT lab tests": "AT Lab tests", "AT lorazepam challenge test": "AT Lorazepam Challenge Test",
+    "AT oral glucose tolerence test": "AT Oral Glucose Tolerance Test", "AT orthostatic vitals": "AT Orthostatic Vitals",
+    "AT video eeg": "AT Video-EEG", "AT vitals": "AT VITALS", "AT wada test": "AT WADA TEST",
+    "AT yale food addiction scale": "AT Yale Food Addiction Scale", "AT cardiac echo": "AT ECG", "AT EKG": "AT ECG",
 }
-
-DIS_MAP = {
-    "Bilumia Nervosa": "Bulimia Nervosa",
-    "Social Anxiety": "Social Anxiety Disorder",
-    "Phobias": "Phobia",
-}
-
-SYM_MAP = {
-    "innatention": "inattention",
-    "obssesions": "obsessions",
-}
-
+DIS_MAP = {"Bilumia Nervosa": "Bulimia Nervosa", "Social Anxiety": "Social Anxiety Disorder", "Phobias": "Phobia"}
+SYM_MAP = {"innatention": "inattention", "obssesions": "obsessions"}
 PAID_WORDS = ("paid", "copyright", "©", "commercial", "restricted", "licensed")
 
-
-def s_clean(v):
-    if v is None or (isinstance(v, float) and pd.isna(v)):
-        return ""
-    s = str(v).strip()
-    return "" if s.lower() in ("", "none", "nan") else s
+sc = lambda v: "" if v is None or (isinstance(v, float) and pd.isna(v)) or str(v).strip().lower() in ("", "none", "nan") else str(v).strip()
+norm = lambda s: re.sub(r"[^a-z0-9]", "", sc(s).lower())
+hc = lambda s: re.sub(r"\s*[:]+$", "", re.sub(r"\s+", " ", sc(s)))
+match_k = lambda d, k: d.get(k) or next((v for m, v in d.items() if k in m or m in k), None)
 
 
-def norm(s):
-    return re.sub(r"[^a-z0-9]", "", s_clean(s).lower())
-
-
-def h_clean(s):
-    return re.sub(r"\s*[:]+$", "", re.sub(r"\s+", " ", s_clean(s)))
-
-
-def find_match(d, k):
-    if k in d:
-        return d[k]
-    for m, v in d.items():
-        if k in m or m in k:
-            return v
-    return None
-
-
-def secret_url(key):
+def get_url(key):
     try:
-        if "drive_urls" in st.secrets:
-            return s_clean(st.secrets["drive_urls"].get(key))
-        return s_clean(st.secrets.get(key))
+        return sc(st.secrets["drive_urls"].get(key) if "drive_urls" in st.secrets else st.secrets.get(key))
     except Exception:
         return ""
 
 
 @st.cache_data(show_spinner="Loading clinical files...")
 def load_bytes(key):
-    path = LOCAL_FILES.get(key, "")
-    if path and os.path.exists(path):
-        with open(path, "rb") as f:
-            return f.read()
-
-    url = secret_url(key)
+    p = LOCAL_FILES.get(key, "")
+    if p and os.path.exists(p):
+        return open(p, "rb").read()
+    url = get_url(key)
     if not url:
         raise ValueError(f"Missing secret URL for '{key}'.")
-
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
-    opener.addheaders = [("User-Agent", "Mozilla/5.0")]
-    data = opener.open(url, timeout=30).read()
-
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    op.addheaders = [("User-Agent", "Mozilla/5.0")]
+    data = op.open(url, timeout=30).read()
     if data.lstrip().startswith(b"<!DOCTYPE html") or b"<html" in data[:400].lower():
-        html = data.decode("utf-8", errors="ignore")
-        m = re.search(r'href="(/uc\?export=download[^"]+)"', html) or re.search(
-            r'action="([^"]+/uc)"', html
+        m = re.search(r'href="(/uc\?export=download[^"]+)"', data.decode("utf-8", "ignore")) or re.search(
+            r'action="([^"]+/uc)"', data.decode("utf-8", "ignore")
         )
         if m:
-            link = m.group(1).replace("&amp;", "&")
-            full_link = (
-                ("https://drive.google.com" + link) if link.startswith("/") else link
-            )
-            data = opener.open(full_link, timeout=30).read()
-
+            lnk = m.group(1).replace("&amp;", "&")
+            data = op.open(("https://drive.google.com" + lnk) if lnk.startswith("/") else lnk, timeout=30).read()
     if data.lstrip().startswith(b"<!DOCTYPE html") or b"<html" in data[:400].lower():
-        raise ValueError(
-            f"'{key}' returned HTML. Check Drive sharing (Anyone with link: Viewer) and Secrets."
-        )
+        raise ValueError(f"'{key}' returned HTML. Check Drive sharing and Secrets.")
     return data
 
 
 def split_subs(lines):
-    cleaned = [s_clean(x) for x in lines if s_clean(x)]
-    if not any(re.match(r"^\d+[\.)]\s+", x) for x in cleaned):
+    lines = [sc(x) for x in lines if sc(x)]
+    if not any(re.match(r"^\d+[\.)]\s+", x) for x in lines):
         return []
     subs, lbl, buf = [], None, []
-
-    def flush():
-        if lbl or buf:
-            subs.append((s_clean(lbl), "\n".join(buf).strip()))
-
-    for line in cleaned:
-        m = re.match(r"^(\d+[\.)])\s*(.+)$", line)
+    flush = lambda: subs.append((sc(lbl), "\n".join(buf).strip())) if (lbl or buf) else None
+    for ln in lines:
+        m = re.match(r"^(\d+[\.)])\s*(.+)$", ln)
         if m:
             flush()
-            rest = m.group(2)
-            if ":" in rest:
-                h, t = rest.split(":", 1)
-            else:
-                h, t = rest[:50], rest
+            h, t = m.group(2).split(":", 1) if ":" in m.group(2) else (m.group(2)[:50], m.group(2))
             lbl, buf = f"{m.group(1)} {h.strip()}", [t.strip()]
         elif lbl:
-            buf.append(line)
+            buf.append(ln)
     flush()
     return [(a, b) for a, b in subs if a or b]
 
@@ -172,22 +83,18 @@ def split_subs(lines):
 @st.cache_data
 def parse_word(doc_bytes):
     paras = docx.Document(io.BytesIO(doc_bytes)).paragraphs
-    tx_starts = [
-        (i, re.sub(r"\s+", " ", s_clean(p.text)))
-        for i, p in enumerate(paras)
-        if re.match(r"^TX\b", s_clean(p.text), re.I)
-    ]
+    tx_starts = [(i, re.sub(r"\s+", " ", sc(p.text))) for i, p in enumerate(paras) if re.match(r"^TX\b", sc(p.text), re.I)]
     tx_blocks = {}
     for idx, (s_i, title) in enumerate(tx_starts):
         e_i = tx_starts[idx + 1][0] if idx + 1 < len(tx_starts) else len(paras)
         outlines, raw, cur = [], {}, None
         for p in paras[s_i + 1 : e_i]:
-            txt = s_clean(p.text)
+            txt = sc(p.text)
             if not txt:
                 continue
-            bolds = [s_clean(r.text) for r in p.runs if r.bold and s_clean(r.text)]
+            bolds = [sc(r.text) for r in p.runs if r.bold and sc(r.text)]
             if bolds and len(txt) <= 80 and not txt.endswith("."):
-                cur = h_clean(" ".join(bolds))
+                cur = hc(" ".join(bolds))
                 raw.setdefault(cur, [])
                 if cur not in outlines:
                     outlines.append(cur)
@@ -197,93 +104,60 @@ def parse_word(doc_bytes):
                 if cur not in outlines:
                     outlines.insert(0, cur)
         subs_m = {k: split_subs(v) for k, v in raw.items() if v}
-        sec_m = {}
-        for k, v in raw.items():
-            if not v:
-                continue
-            if subs_m.get(k):
-                sec_m[k] = "\n\n".join(
-                    f"- {a}\n  {b}" if b else f"- {a}" for a, b in subs_m[k]
-                )
-            else:
-                sec_m[k] = "\n".join(v)
-        valid = [o for o in outlines if s_clean(sec_m.get(o))]
+        sec_m = {
+            k: ("\n\n".join(f"- {a}\n  {b}" if b else f"- {a}" for a, b in subs_m[k]) if subs_m.get(k) else "\n".join(v))
+            for k, v in raw.items() if v
+        }
+        valid = [o for o in outlines if sc(sec_m.get(o))]
         if title and valid:
-            tx_blocks[norm(title)] = {
-                "title": title,
-                "outlines": valid,
-                "sections": sec_m,
-                "subs": subs_m,
-            }
+            tx_blocks[norm(title)] = {"title": title, "outlines": valid, "sections": sec_m, "subs": subs_m}
 
     ats, crits = {}, {}
     mode, key, buf = None, None, []
-
-    def flush():
-        content = "\n".join(buf).strip()
-        if mode and key and content:
-            target = ats if mode == "AT" else crits
-            target[norm(key)] = {"title": s_clean(key), "content": content}
-
+    flush = lambda: (ats if mode == "AT" else crits).__setitem__(norm(key), {"title": sc(key), "content": "\n".join(buf).strip()}) if (mode and key and "\n".join(buf).strip()) else None
     for p in paras:
-        t = s_clean(p.text)
-        st_name = s_clean(p.style.name if p.style else "")
+        t, sn = sc(p.text), sc(p.style.name if p.style else "")
         if not t:
             continue
         if t.lower() == "diagnostic criteria":
-            flush()
-            mode, key, buf = "CRIT", None, []
-            continue
+            flush(); mode, key, buf = "CRIT", None, []; continue
         if "symptom clusters" in t.lower() or re.match(r"^TX\b", t, re.I):
-            flush()
-            mode, key, buf = None, None, []
-            continue
-        if st_name == "Heading 3" and t.upper().startswith("AT "):
-            flush()
-            mode, key, buf = "AT", re.sub(r"\s+", " ", t), []
-            continue
-        if mode == "CRIT" and (
-            st_name.startswith("Heading")
-            or (len(t) < 45 and not t.endswith(".") and ":" not in t)
-        ):
-            flush()
-            key, buf = t, []
+            flush(); mode, key, buf = None, None, []; continue
+        if sn == "Heading 3" and t.upper().startswith("AT "):
+            flush(); mode, key, buf = "AT", re.sub(r"\s+", " ", t), []; continue
+        if mode == "CRIT" and (sn.startswith("Heading") or (len(t) < 45 and not t.endswith(".") and ":" not in t)):
+            flush(); key, buf = t, []
         elif mode:
             buf.append(t)
     flush()
     return tx_blocks, ats, crits
 
 
-left, right = st.columns([4, 1])
-left.title("SeptaMind Clinical Hub")
-if right.button("Refresh Drive data", use_container_width=True):
+lcol, rcol = st.columns([4, 1])
+lcol.title("SeptaMind Clinical Hub")
+if rcol.button("Refresh Drive data", use_container_width=True):
     st.cache_data.clear()
     st.rerun()
 
 try:
-    main_bytes = load_bytes("main_xlsx")
-    doc_bytes = load_bytes("manual_docx")
-    reg_bytes = load_bytes("reg_xlsx")
+    main_b, doc_b, reg_b = load_bytes("main_xlsx"), load_bytes("manual_docx"), load_bytes("reg_xlsx")
 except Exception as exc:
-    st.error(f"Data error: {exc}")
-    st.stop()
+    st.error(f"Data error: {exc}"); st.stop()
 
-xls = pd.ExcelFile(io.BytesIO(main_bytes))
+xls = pd.ExcelFile(io.BytesIO(main_b))
 sheets = {}
 for s in xls.sheet_names:
-    d = pd.read_excel(xls, sheet_name=s)
-    d = d.loc[:, ~d.columns.str.contains("^Unnamed", na=False)]
+    d = pd.read_excel(xls, sheet_name=s).pipe(lambda x: x.loc[:, ~x.columns.str.contains("^Unnamed", na=False)])
     if "DISORDER NAME" in d.columns:
-        d["DISORDER NAME"] = d["DISORDER NAME"].map(s_clean)
+        d["DISORDER NAME"] = d["DISORDER NAME"].map(sc)
         d = d[d["DISORDER NAME"] != ""]
         if not d.empty:
-            sheets[s_clean(s)] = d
+            sheets[sc(s)] = d
 
-tx_blocks, ats, crits = parse_word(doc_bytes)
+tx_blocks, ats, crits = parse_word(doc_b)
 exprs = {}
-for _, r in pd.read_excel(io.BytesIO(reg_bytes), sheet_name="Sheet1").iterrows():
-    sym, ph = s_clean(r.get("symptom")), s_clean(r.get("common phrases"))
-    items = [s_clean(x) for x in ph.split(";") if s_clean(x)]
+for _, r in pd.read_excel(io.BytesIO(reg_b), sheet_name="Sheet1").iterrows():
+    sym, items = sc(r.get("symptom")), [sc(x) for x in sc(r.get("common phrases")).split(";") if sc(x)]
     if sym and items:
         exprs[norm(sym)] = items
 
@@ -295,16 +169,75 @@ disorder = c2.selectbox("Disorder", sorted(df["DISORDER NAME"].unique().tolist()
 row = df[df["DISORDER NAME"] == disorder].iloc[0]
 syms, rfs, at_cols, tx_cols = [], [], [], []
 for col in df.columns:
-    c = s_clean(col)
+    c = sc(col)
     if c and c != "DISORDER NAME" and pd.notna(row[col]) and float(row[col]) == 1.0:
-        if c.startswith("RF ") and s_clean(c[3:]):
-            rfs.append(s_clean(c[3:]))
+        if c.startswith("RF ") and sc(c[3:]):
+            rfs.append(sc(c[3:]))
         elif c.startswith("TX "):
             tx_cols.append(c)
         elif c.startswith("AT ") or "scale" in c.lower():
             at_cols.append(c)
         else:
             syms.append(c)
+
+is_paed = "paed" in pop_name.lower()
+tab_names = ["Symptoms", "Criteria", "Assess Tools", "Treatments"] if is_paed else ["Symptoms", "Risk Factors", "Criteria", "Assess Tools", "Treatments"]
+it = iter(st.tabs(tab_names))
+t_sym = next(it)
+t_rf = None if is_paed else next(it)
+t_crit, t_at, t_tx = next(it), next(it), next(it)
+
+with t_sym:
+    ss = sorted([s for s in syms if sc(s)])
+    if ss:
+        sel = st.selectbox("Select symptom", ["Choose a symptom..."] + ss)
+        st.write(", ".join(ss))
+        if sel != "Choose a symptom...":
+            found = match_k(exprs, norm(SYM_MAP.get(sel.lower(), sel))) or []
+            st.write("\n".join(f"- {x}" for x in found) if found else "No expressions recorded.")
+    else:
+        st.info("No symptoms listed.")
+
+if t_rf is not None:
+    with t_rf:
+        rf_l = sorted([x for x in rfs if sc(x)])
+        st.write("\n".join(f"- {x}" for x in rf_l) if rf_l else "No risk factors listed.")
+
+with t_crit:
+    cr = match_k(crits, norm(DIS_MAP.get(disorder, disorder))) or match_k(crits, norm(disorder))
+    st.write(sc(cr["content"]) if cr and sc(cr.get("content")) else "Diagnostic criteria not matched.")
+
+with t_at:
+    free_l, rest_l = [], []
+    for a in sorted([x for x in at_cols if sc(x)]):
+        prot = match_k(ats, norm(AT_MAP.get(a, a))) or match_k(ats, norm(a))
+        title, body = (sc(prot["title"]) if prot else a), (sc(prot["content"]) if prot else "")
+        paid = any(w in body.lower() for w in PAID_WORDS)
+        if len(body) >= 25 and not paid:
+            free_l.append((title, body))
+        else:
+            tag = "[Paid / ©]" if (paid or not is_paed) else "[Not in docs yet / Paid or ©]"
+            fb = "Not yet in Word manual or paid/©." if is_paed else "Paid for or ©."
+            rest_l.append((f"{title} {tag}", body or fb))
+    for title, body in free_l + rest_l:
+        with st.expander(title):
+            st.write(body)
+
+with t_tx:
+    for t in sorted([x for x in tx_cols if sc(x)]):
+        blk = match_k(tx_blocks, norm(t if t.lower().startswith("tx ") else f"TX {t}"))
+        with st.expander(blk["title"] if blk else t):
+            if not blk or not blk.get("outlines"):
+                st.write("No treatment details found.")
+            else:
+                ch = st.selectbox("Section", blk["outlines"], key=f"{pop_name}_{disorder}_{t}")
+                if sc(blk["sections"].get(ch)):
+                    st.write(sc(blk["sections"][ch]))
+                for s_lbl, s_det in blk["subs"].get(ch, []):
+                    st.markdown(f"**{s_lbl}**")
+                    if s_det:
+                        st.write(s_det)
+ms.append(c)
 
 is_paed = "paed" in pop_name.lower()
 if is_paed:
