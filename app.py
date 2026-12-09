@@ -199,12 +199,7 @@ for col in df.columns:
         else:
             syms.append(c)
 
-is_paed = "paed" in pop_name.lower()
-if is_paed:
-    t_sym, t_crit, t_at, t_tx = st.tabs(["Symptoms", "Criteria", "Assess Tools", "Treatments"])
-    t_rf = None
-else:
-    t_sym, t_rf, t_crit, t_at, t_tx = st.tabs(["Symptoms", "Risk Factors", "Criteria", "Assess Tools", "Treatments"])
+t_sym, t_rf, t_crit, t_at, t_tx = st.tabs(["Symptoms", "Risk Factors", "Criteria", "Assess Tools", "Treatments"])
 
 with t_sym:
     ss = sorted([s for s in syms if s_clean(s)])
@@ -217,9 +212,46 @@ with t_sym:
     else:
         st.info("No symptoms listed.")
 
-if t_rf is not None:
-    with t_rf:
-        rf_list = sorted([x for x in rfs if s_clean(x)])
+with t_rf:
+    rf_list = sorted([x for x in rfs if s_clean(x)])
+    st.write("\n".join(f"- {x}" for x in rf_list) if rf_list else "No risk factors listed.")
+
+with t_crit:
+    cr = find_match(crits, norm(DIS_MAP.get(disorder, disorder))) or find_match(crits, norm(disorder))
+    st.write(s_clean(cr["content"]) if cr and s_clean(cr.get("content")) else "Diagnostic criteria not matched.")
+
+with t_at:
+    is_paed = "paed" in pop_name.lower()
+    free_l, rest_l = [], []
+    for a in sorted([x for x in at_cols if s_clean(x)]):
+        prot = find_match(ats, norm(AT_MAP.get(a, a))) or find_match(ats, norm(a))
+        title, body = (s_clean(prot["title"]) if prot else a), (s_clean(prot["content"]) if prot else "")
+        paid = any(w in body.lower() for w in PAID_WORDS)
+        if len(body) >= 25 and not paid:
+            free_l.append((title, body))
+        else:
+            tag = "[Paid / ©]" if (paid or not is_paed) else "[Not in docs yet / Paid or ©]"
+            fallback = "Not yet in Word manual or paid/©." if is_paed else "Paid for or ©."
+            rest_l.append((f"{title} {tag}", body or fallback))
+    for title, body in free_l + rest_l:
+        with st.expander(title):
+            st.write(body)
+
+with t_tx:
+    for t in sorted([x for x in tx_cols if s_clean(x)]):
+        blk = find_match(tx_blocks, norm(t if t.lower().startswith("tx ") else f"TX {t}"))
+        with st.expander(blk["title"] if blk else t):
+            if not blk or not blk.get("outlines"):
+                st.write("No treatment details found.")
+            else:
+                ch = st.selectbox("Section", blk["outlines"], key=f"{pop_name}_{disorder}_{t}")
+                if s_clean(blk["sections"].get(ch)):
+                    st.write(s_clean(blk["sections"][ch]))
+                for s_lbl, s_det in blk["subs"].get(ch, []):
+                    st.markdown(f"**{s_lbl}**")
+                    if s_det:
+                        st.write(s_det)
+lean(x)])
         st.write("\n".join(f"- {x}" for x in rf_list) if rf_list else "No risk factors listed.")
 
 with t_crit:
